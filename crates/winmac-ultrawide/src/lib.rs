@@ -144,6 +144,17 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_macbook_screen_needs_no_larger_pools() {
+        // 20:13, with the strip beside the camera: the interface's plane has the output's shape.
+        for (res, ui) in [((1920, 1248), (3840, 2496)), ((2560, 1664), (3840, 2496))] {
+            assert_eq!(parse_res(&format!("{}x{}", res.0, res.1)), Some(res));
+            assert_eq!(ui_plane(res.0, res.1), ui, "for {res:?}");
+            assert_eq!(ui_size(res), ui, "for {res:?}");
+            assert!(patches::host_covers(&options::Options { res: Some(res), ..Default::default() }), "for {res:?}");
+        }
+    }
+
+    #[test]
     fn ui_plane_matches_patches_for_macbook_16_10() {
         for res in [(1280, 800), (1440, 900), (1920, 1200), (2560, 1600), (3024, 1890), (3440, 1440)] {
             assert_eq!(ui_plane(res.0, res.1), ui_size(res), "for {res:?}");

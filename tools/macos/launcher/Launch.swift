@@ -66,7 +66,7 @@ let quick = [
     // "ps5-pro" is the launcher's own value: the game gets Series X with WINMAC_PRO_LOOK (`environment`). It is the only
     // thing saved, so another choice here puts everything back as it was.
     Option("CONSOLE", "Console profile", "series-x:Series X|ps5-pro:PS5 Pro look (Series X, more detail)", "Series X needs more memory and GPU power."),
-    Option("OUTPUT", "Output size", "1280x720:1280 × 720|1664x936:1664 × 936|1728x1080:1728 × 1080 (16:10)|1920x1080:1920 × 1080|2560x1080:2560 × 1080 (21:9)|2304x1440:2304 × 1440 (16:10)|2560x1440:2560 × 1440|3440x1440:3440 × 1440 (21:9)|3456x2160:3456 × 2160 (16:10)|3840x2160:3840 × 2160", "Series S normally outputs 1920 × 1080. The 16:10 sizes fill a MacBook screen and the 21:9 sizes an ultrawide one, with no black bars. At 2304 × 1440 on Series S, set Render quality to 44% to keep most of the frame rate. 2560 × 1440, 3440 × 1440, 3456 × 2160 and 3840 × 2160 need the Series X profile."),
+    Option("OUTPUT", "Output size", "1280x720:1280 × 720|1664x936:1664 × 936|1728x1080:1728 × 1080 (16:10)|1920x1080:1920 × 1080|1920x1248:1920 × 1248 (whole MacBook screen)|2560x1080:2560 × 1080 (21:9)|2304x1440:2304 × 1440 (16:10)|2560x1440:2560 × 1440|2560x1664:2560 × 1664 (whole MacBook screen)|3440x1440:3440 × 1440 (21:9)|3456x2160:3456 × 2160 (16:10)|3840x2160:3840 × 2160", "Series S normally outputs 1920 × 1080. The 16:10 sizes fill a MacBook screen and the 21:9 sizes an ultrawide one, with no black bars. The whole MacBook screen sizes also use the strip beside the camera, without a window frame. At 2304 × 1440 on Series S, set Render quality to 44% to keep most of the frame rate. 2560 × 1440, 2560 × 1664, 3440 × 1440, 3456 × 2160 and 3840 × 2160 need the Series X profile."),
     Option("RAYS", "Lighting", "0:No rays (fill)|1:Hardware rays|compute:Compute rays|hybrid:Hybrid (experimental)"),
     Option("APP", "Game as its own app", "1:On|0:Off", "macOS turns Game Mode on for the game in full screen. Screen recording and agents can also select it by name. On native ARM64 Wine this needs a loader such as CrossOver Preview's."),
     Option("SKIP_INTRO", "Skip intro", "1:On|0:Off", "Skips the opening movie on the next launch.")
@@ -516,7 +516,15 @@ struct Settings: Codable {
     }
 
     func supportsOutput(_ size: String) -> Bool {
-        ["series-x", "ps5-pro"].contains(values["WINMAC_CONSOLE"] ?? "") || !["2560x1440", "3440x1440", "3456x2160", "3840x2160"].contains(size)
+        ["series-x", "ps5-pro"].contains(values["WINMAC_CONSOLE"] ?? "") || !["2560x1440", "2560x1664", "3440x1440", "3456x2160", "3840x2160"].contains(size)
+    }
+
+    /// The output sizes in the shape of a whole MacBook screen, the strip beside the camera included. With one of them the
+    /// game gets WINMAC_WHOLE_SCREEN, unless the switch is set itself.
+    static let wholeSizes: Set = ["1920x1248", "2560x1664"]
+    /// The sizes for the menu: those are for a Mac whose screen has a camera in it (`camera`). One that is chosen stays listed.
+    func outputChoices(camera: Bool) -> [(String, String)] {
+        quick.first { $0.id == "WINMAC_OUTPUT" }!.choices.filter { camera || !Self.wholeSizes.contains($0.0) || values["WINMAC_OUTPUT"] == $0.0 }
     }
 
     var hardwareRays: Bool { values["RAYS"] == "1" }
@@ -789,6 +797,7 @@ struct Settings: Codable {
             result["WINMAC_CONSOLE"] = "series-x"
             if Self.proLook && result["WINMAC_PRO_LOOK"] == nil { result["WINMAC_PRO_LOOK"] = "1" }
         }
+        if Self.wholeSizes.contains(result["WINMAC_OUTPUT"] ?? "") && result["WINMAC_WHOLE_SCREEN"] == nil { result["WINMAC_WHOLE_SCREEN"] = "1" }
         if xboxLayout {
             result["WINMAC_PROMPTS"] = "xbox"
             result["WINMAC_ONE_PAD"] = "0"
@@ -1078,7 +1087,7 @@ struct Settings: Codable {
 
     /// The output sizes AMD Redstone makes frames for (tools/macos/redstone/layout.py).
     static let redstoneSizes: Set = ["1920x1080", "2560x1440", "3840x2160", "1920x1200", "2560x1600", "3456x2160", "2560x1080",
-                                     "3440x1440", "3840x1600", "2304x1440", "1728x1080", "1664x936", "1280x720"]
+                                     "3440x1440", "3840x1600", "2304x1440", "1728x1080", "1664x936", "1280x720", "1920x1248", "2560x1664"]
     var outputSize: String { values["WINMAC_OUTPUT"] ?? "1920x1080" }
     /// The size to prepare the Neural Engine for, or nil where it would not be used.
     var neuralSize: String? { neuralPossible && Self.redstoneSizes.contains(outputSize) ? outputSize : nil }

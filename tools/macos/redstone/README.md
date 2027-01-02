@@ -53,7 +53,7 @@ Do not pass this folder on without `amd/LICENSE.txt`.
 | `install.sh --remove` | Deletes the folder, after a question |
 
 Output sizes: 1280x720, 1664x936, 1920x1080, 2560x1440, 3840x2160; 1728x1080, 1920x1200, 2304x1440, 2560x1600,
-3456x2160; 2560x1080, 3440x1440, 3840x1600. Each is written once, in `layout.py`. Above 3840x2160 AMD uses another
+3456x2160; 1920x1248, 2560x1664; 2560x1080, 3440x1440, 3840x1600. Each is written once, in `layout.py`. Above 3840x2160 AMD uses another
 network, which is not converted.
 
 By hand: `smoke.sh FOLDER [--size 2304x1440] [--render 1536x960] [--neural]` tests a folder on the graphics chip, and

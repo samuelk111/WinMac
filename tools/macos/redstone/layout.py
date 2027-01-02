@@ -14,7 +14,7 @@ from collections import namedtuple
 # is told nothing else, and only for them there is our own last step. An output counts when tests/test_redstone.py finds room for it (Room) and smoke.sh has
 # made its pictures. Every output of the launcher's list has to be here.
 DISPLAYS = ((1920, 1080), (2560, 1440), (3840, 2160), (1920, 1200), (2560, 1600), (3456, 2160), (2560, 1080), (3440, 1440), (3840, 1600),
-            (2304, 1440), (1728, 1080), (1664, 936), (1280, 720))
+            (2304, 1440), (1728, 1080), (1664, 936), (1280, 720), (1920, 1248), (2560, 1664))
 RENDER = (1280, 720)
 SCRATCH = 58397248
 

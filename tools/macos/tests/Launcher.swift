@@ -861,6 +861,19 @@ struct LauncherTests {
         let outputs = quick.first { $0.id == "WINMAC_OUTPUT" }!.choices
         precondition(outputs.first { $0.0 == "2560x1080" }?.1 == "2560 × 1080 (21:9)" && outputs.first { $0.0 == "3440x1440" }?.1 == "3440 × 1440 (21:9)")
         precondition(Settings().supportsOutput("2560x1080") && !Settings().supportsOutput("3440x1440") && sx.supportsOutput("3440x1440"))
+        // The sizes for all of a MacBook's screen are offered on a Mac with a camera in its screen, and bring the window for them.
+        precondition(Settings().supportsOutput("1920x1248") && !Settings().supportsOutput("2560x1664") && sx.supportsOutput("2560x1664"))
+        precondition(Settings.wholeSizes.isSubset(of: Set(outputs.map(\.0))) && Settings.wholeSizes.isSubset(of: Settings.redstoneSizes))
+        precondition(Settings().outputChoices(camera: true).count == outputs.count)
+        precondition(Settings().outputChoices(camera: false).count == outputs.count - Settings.wholeSizes.count)
+        var whole = Settings(); precondition(whole.environment["WINMAC_WHOLE_SCREEN"] == nil)
+        whole.values["WINMAC_OUTPUT"] = "1920x1248"
+        precondition(whole.environment["WINMAC_WHOLE_SCREEN"] == "1" && whole.environment["WINMAC_OUTPUT"] == "1920x1248")
+        precondition(whole.outputChoices(camera: false).contains { $0.0 == "1920x1248" }) // chosen: it stays listed
+        whole.extra["WINMAC_WHOLE_SCREEN"] = "0"
+        precondition(whole.environment["WINMAC_WHOLE_SCREEN"] == "0")
+        whole.extra = [:]; whole.values["WINMAC_OUTPUT"] = "1920x1200"
+        precondition(whole.environment["WINMAC_WHOLE_SCREEN"] == nil)
         // 3456 × 2160, the 16:10 of a 16-inch MacBook Pro, is a Series X size. Render quality stays what it was.
         precondition(outputs.first { $0.0 == "3456x2160" }?.1 == "3456 × 2160 (16:10)")
         precondition(!Settings().supportsOutput("3456x2160") && sx.supportsOutput("3456x2160"))

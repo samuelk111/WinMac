@@ -181,7 +181,8 @@ struct OptionPicker: View {
             // Frame generation and the Wine have their default among their choices, and say so there.
             if !isFrames && !isRuntime { Text(isUpscaler ? s.settings.upscalerDefault(fsrInstalled: fsr)
                  : PadOptions.byKey[option.id] != nil ? s.settings.padDefault(option) : defaultLabel).tag(nil as String?) }
-            ForEach(isUpscaler ? s.settings.upscalerChoices : option.id == "WINMAC_CONSOLE" ? s.settings.consoleChoices : option.choices, id: \.0) { value, label in
+            ForEach(isUpscaler ? s.settings.upscalerChoices : option.id == "WINMAC_CONSOLE" ? s.settings.consoleChoices
+                    : option.id == "WINMAC_OUTPUT" ? s.settings.outputChoices(camera: NSScreen.screens.contains { $0.safeAreaInsets.top > 0 }) : option.choices, id: \.0) { value, label in
                 Text(isRuntime
                      ? s.settings.runtimeLabel(value, label, arm64Installed: s.arm64Installed, crossArch: s.arm64CrossArch)
                      : isFrames ? s.settings.frameGenerationLabel(value, label, redstone: s.redstone)
