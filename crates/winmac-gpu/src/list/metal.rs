@@ -1642,7 +1642,7 @@ impl Recording {
     }
 
     /// Opens the render pass the targets need, unless it is open.
-    fn pass(&mut self, video: bool) -> Result<Option<crate::video_aspect::Region>, ()> {
+    fn pass(&mut self, video: Option<crate::video_aspect::Shape>) -> Result<Option<crate::video_aspect::Region>, ()> {
         let no_target_size = if self.targetless() { self.no_target_size() } else { (0, 0) };
         let key = PassKey {
             colors: std::array::from_fn(|i| self.colors.get(i).copied().flatten().map(|r| r.key())),
@@ -1857,16 +1857,17 @@ impl Recording {
             layers = Self::no_target_layers(size);
         }
         // The movie opens a pass on the UI plane. Clear its background
-        // to opaque black so the uncovered strips cannot show earlier UI.
+        // to opaque black so strips it leaves cannot show earlier UI.
         let mut region = None;
-        if video && samples == 1 && layers == 1 && depth.is_some()
+        if let Some(shape) = video
+            && samples == 1 && layers == 1 && depth.is_some()
             && let [(target, clear)] = colors.as_mut_slice()
             && target.texture != 0 && target.level == 0 && target.slice == 0
         {
-            region = crate::video_aspect::fit([size.0, size.1], &self.viewports, &self.scissors);
+            region = crate::video_aspect::fit(shape, [size.0, size.1], &self.viewports, &self.scissors);
             static LOG_VIDEO: std::sync::Once = std::sync::Once::new();
             LOG_VIDEO.call_once(|| {
-                tracing::info!(?size, viewports = ?self.viewports, scissors = ?self.scissors, ?region, "metal: startup video aspect");
+                tracing::info!(?size, viewports = ?self.viewports, scissors = ?self.scissors, ?shape, ?region, "metal: startup video aspect");
             });
             if region.is_some() {
                 target.load = 1;
@@ -1977,8 +1978,12 @@ impl Recording {
             self.stage_args = stages;
             return None;
         }
-        let video = quad && matches!(p.stages.as_slice(), [(vs, _), (ps, Visibility::Pixel)]
-            if crate::video_aspect::video_program(&vs.hash, &ps.hash) && crate::video_aspect::enabled());
+        let video = match p.stages.as_slice() {
+            [(vs, _), (ps, Visibility::Pixel)] if quad && crate::video_aspect::video_program(&vs.hash, &ps.hash) => {
+                crate::video_aspect::asked()
+            }
+            _ => None,
+        };
         let Ok(region) = self.pass(video) else {
             self.stage_args = stages;
             return None;
@@ -5803,7 +5808,7 @@ mod tests {
         // A 2D array view: format, dimension, flags, level, first slice, slices.
         r.depth = depth.map(|(d, slice)| crate::descriptor::RtvRecord::test(d, Some([40, 4, 0, 0, slice, 1])));
         let from = r.current.stream.words().len();
-        assert!(r.pass(false).is_ok());
+        assert!(r.pass(None).is_ok());
         let words = &r.current.stream.words()[from..];
         let (mut at, mut last) = (0, None);
         while at < words.len() {
@@ -5927,7 +5932,7 @@ mod tests {
         group_of(&mut r, &[thrown_away(d, 4, ALL_OF_IT, true)]);
         r.colors.clear();
         r.depth = Some(crate::descriptor::RtvRecord::test(d, Some([40, 4, 1, 0, 0, 1])));
-        assert!(r.pass(false).is_ok());
+        assert!(r.pass(None).is_ok());
         assert_eq!(pass_on(&mut r, None, Some((d, 0))).1, 2, "and does not use the discard up");
     }
 
