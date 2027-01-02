@@ -35,7 +35,9 @@ static float whole_hud_margin(float own)
 }
 
 static _Atomic int whole_lower; // the same in rows of the drawable; written on the main thread, read by the presenting one
-static _Atomic int whole_world; // the title has drawn its world: what it shows before that are whole pictures, and they stay where they are
+// The title has drawn its world: what it shows before that are whole pictures, and they stay where they are. An upscale says so, or, where the
+// title upscales by itself, winmac.exe by the draws (crates/winmac-gpu/src/metal/world.rs).
+static _Atomic int whole_world;
 
 // On the main thread, when the layer gets its size.
 static void whole_look(NSView *view, CGSize points, CGSize pixels)

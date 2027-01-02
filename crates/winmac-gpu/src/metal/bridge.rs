@@ -21,7 +21,7 @@ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress
 
 /// The library's version of the entries, structs and stream commands;
 /// raised with any change (tools/macos/metal-bridge.sh has the same).
-pub(crate) const ABI: u64 = 47;
+pub(crate) const ABI: u64 = 48;
 
 /// The library's entries, by their index in `__wine_unix_call_funcs`.
 #[derive(Clone, Copy, Debug)]
@@ -383,6 +383,8 @@ pub(crate) struct LayerArgs {
 #[derive(Default)]
 pub(crate) struct PresentArgs {
     pub(crate) frame: u64,
+    /// Bit 0: look at the window's size again. Bit 1: the title has drawn its
+    /// world (`metal::world`).
     pub(crate) refit: u64,
     /// A texture handle to show, or 0 for the placeholder clear.
     pub(crate) texture: u64,

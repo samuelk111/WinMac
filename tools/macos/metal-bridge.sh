@@ -209,7 +209,7 @@ typedef uint32_t NTSTATUS;
 typedef uint64_t u64;
 
 // Raised whenever an entry, an argument struct or a stream command changes.
-#define ABI 47
+#define ABI 48
 
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -2261,7 +2261,8 @@ static NTSTATUS present(void *p)
         static dispatch_once_t prewarm_once;
         dispatch_once(&prewarm_once, ^{ discord_rpc_start(); mfx_prewarm(); });
         u64 start = now_ns();
-        if (a->refit) refit_layer();
+        if (a->refit & 2) atomic_store_explicit(&whole_world, 1, memory_order_relaxed);
+        if (a->refit & 1) refit_layer();
         u64 asked = now_ns();
         mfx_fg_init();
         int want_fg = (mfx_fg_enabled && mfx_fg_ok && a->texture

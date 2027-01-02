@@ -14,9 +14,11 @@ for file in tools/macos/metal-bridge.sh tools/metal/bridge/mtl4-fx.h; do
 done
 # The FPS counter keeps clear of the panel's round corner.
 grep -q 'margin = whole_hud_margin(6.0f \* sc);' "$root/tools/metal/bridge/layer-hud.h" || { echo "layer-hud.h: the counter does not ask for its margin" >&2; exit 1; }
-# The world has come with the first upscale, on both queues.
+# The world has come with the first upscale, on both queues, or when winmac.exe says so: the title may upscale by itself.
+grep -q 'if (a->refit & 2) atomic_store_explicit(&whole_world, 1' "$root/tools/macos/metal-bridge.sh" || { echo "metal-bridge.sh: a present does not tell of the world" >&2; exit 1; }
+grep -q 'if (a->refit & 1) refit_layer();' "$root/tools/macos/metal-bridge.sh" || { echo "metal-bridge.sh: the window's size is not looked at by its bit" >&2; exit 1; }
 for file in tools/macos/metal-bridge.sh tools/metal/bridge/mtl4-cmd-submit.h; do
-    [ "$(grep -c 'atomic_store_explicit(&whole_world, 1' "$root/$file")" = 2 ] || { echo "$file: an upscale does not tell of the world" >&2; exit 1; }
+    [ "$(grep -v 'a->refit' "$root/$file" | grep -c 'atomic_store_explicit(&whole_world, 1')" = 2 ] || { echo "$file: an upscale does not tell of the world" >&2; exit 1; }
 done
 
 {

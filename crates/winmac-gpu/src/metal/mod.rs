@@ -39,6 +39,9 @@ pub(crate) mod texture;
 // `WINMAC_METAL_SMALL_ATOMICS`: R8Uint and R16Uint textures programs write, kept as R32Uint.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) mod wide_small;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod world;
 // `WINMAC_WIRE_OVERLAY`: overhead wires drawn again at output resolution after the upscale.
 #[cfg(windows)]
 pub(crate) mod wire_overlay;
@@ -1039,6 +1042,7 @@ impl FrameList {
 #[derive(Default)]
 struct Presenting {
     budget: crate::frame_budget::Budget,
+    world: world::World,
     /// The window, once it has a layer.
     window: Option<usize>,
     /// When the next try for a layer may come, after a failed one.
@@ -1449,7 +1453,7 @@ impl Metal {
         rt::tick();
         let mut args = PresentArgs {
             frame,
-            refit: u64::from(frame % REFIT == 0),
+            refit: u64::from(frame % REFIT == 0) | u64::from(p.world.frame(crate::list::title_draws())) << 1,
             texture,
             overlay,
             pipes_left: crate::pipeline::making(),
