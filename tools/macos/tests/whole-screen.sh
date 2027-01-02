@@ -65,7 +65,7 @@ static void picture(id<MTLDevice> device, uint8_t *out)
     __block int draws = 0;
     whole_interface(viewport, ^(MTLViewport view, MTLScissorRect cut) { [encoder setViewport:view]; [encoder setScissorRect:cut]; },
                     ^{ draws++; [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; });
-    CHECK(draws == (whole_rows(viewport) ? 2 : 1));
+    CHECK(draws == (whole_rows(viewport) ? 4 : 1));
     [encoder endEncoding];
     [commands commit];
     [commands waitUntilCompleted];
@@ -89,10 +89,20 @@ int main(int argc, char **argv)
     MTLViewport off = picture_viewport(3024, 1964, NO, 1920, 1080);
     CHECK(off.width == 3024 && off.height == 1964);
 
-    // Five points between the camera's strip and the words, never more than 16 lower, and nothing where nothing is hidden.
+    // Four points between the camera's strip and the compass, never more than 3 % lower, and nothing where nothing is hidden.
     CHECK(whole_lower_points(982, 0) == 0);
-    CHECK(fabs(whole_lower_points(982, 32) + 982 * 0.0317 - 37) < 1e-9);
-    CHECK(whole_lower_points(600, 60) == 16 && whole_lower_points(1400, 32) == 0);
+    CHECK(whole_lower_points(600, 60) == 18 && whole_lower_points(2400, 32) == 0);
+    // Every MacBook with a camera, in its usual size: the window's height and the strip's.
+    static const double books[][2] = { {956, 32}, {1107, 32}, {982, 32}, {1117, 32}, {956, 37}, {1107, 37}, {1117, 37}, {1169, 38}, {665, 22} };
+    for (size_t i = 0; i < sizeof books / sizeof books[0]; i++) {
+        const double high = books[i][0], strip = books[i][1], lower = whole_lower_points(high, strip) / high;
+        CHECK(whole_shown(0.0187, lower) * high >= strip + 3.9 && whole_shown(0.0317, lower) * high >= strip + 3.9);
+        CHECK(whole_shown(0.5, lower) == 0.5 && whole_shown(1, lower) == 1); // the sight and the bottom stay
+        for (int at = 1; at <= 1000; at++) { // in order, without a jump, and never closer together than by 7 %
+            const double step = whole_shown(at / 1000.0, lower) - whole_shown((at - 1) / 1000.0, lower);
+            CHECK(step > 0.00093 && step < 0.0010001);
+        }
+    }
 
     // The counter at its smallest and largest: 3 and 18 points from the edges, in the whole screen never less than 8.
     CHECK(whole_hud_margin(6) == (on ? 16 : 6) && whole_hud_margin(36) == 36);
@@ -101,20 +111,24 @@ int main(int argc, char **argv)
     if (!device) { puts("whole-screen: Metal unavailable, drawing not checked"); return 0; }
     static uint8_t got[196][302][4];
     const MTLViewport v = picture_viewport(W, H, YES, 1920, 1248);
-    atomic_store(&whole_lower, 12);
+    atomic_store(&whole_lower, 5);
     picture(device, &got[0][0][0]); // before the world: as it is
     for (NSUInteger y = v.originY; y < v.originY + v.height; y++) CHECK(abs(got[y][150][0] - (int)(y - v.originY)) <= 1);
     atomic_store(&whole_world, 1);
     const int rows = whole_rows(v);
-    CHECK(rows == 12);
+    CHECK(rows == 5);
     picture(device, &got[0][0][0]);
+    for (int from = 0; from < (int)v.height; from++) { // each row of the interface is where whole_shown says
+        const double to = whole_shown((from + 0.5) / v.height, rows / v.height) * v.height;
+        CHECK(abs(got[(int)to + (int)v.originY][150][0] - from) <= 1);
+    }
     for (int y = 0; y < (int)v.height; y++) {
         const uint8_t *at = got[y + (int)v.originY][150];
-        CHECK(abs(at[0] - (y < rows ? y : y - rows)) <= 1); // the top as it was, all below it 12 rows lower
-        CHECK(at[2] == 0 && abs(at[1] - 150) <= 1);         // no gap between the two, and no shift to the side
+        CHECK(y >= rows || at[0] <= v.height * 0.0187); // above the compass, not a second one
+        CHECK(at[2] == 0 && abs(at[1] - 150) <= 1);     // no gap, and no shift to the side
     }
     CHECK(whole_rows((MTLViewport){ 0, 8, W, 180, 0, 1 }) == 0); // bars above keep it clear of the camera
-    CHECK(whole_rows((MTLViewport){ 0, 0, W, 90, 0, 1 }) == 0);  // too small a picture to lower anything in
+    CHECK(whole_rows((MTLViewport){ 0, 0, W, 30, 0, 1 }) == 0);  // too small a picture to lower anything in
     return 0;
 }
 OBJC

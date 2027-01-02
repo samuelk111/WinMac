@@ -1,6 +1,6 @@
 // WINMAC_WHOLE_SCREEN=1: the title's window covers all of its display, the strip beside a MacBook's camera included (the window
 // is made in crates/winmac-hle/src/modules/lifecycle.rs). Here: a picture of about the screen's shape reaches its edges, and the
-// title's interface is shown a little lower where the camera would hide the top of it. Measured on M5 only.
+// top of the title's interface is shown a little lower where the camera would hide it. Measured on M5 only.
 #pragma once
 #include <stdatomic.h>
 
@@ -19,11 +19,12 @@ static BOOL whole_covers(NSUInteger width, NSUInteger height, NSUInteger pw, NSU
     return whole_screen() && pw && ph && fabs(across - down) <= down * 0.0105;
 }
 
-// The title begins its words 3.17 % of its height from the top, and the camera's strip (`hidden` points of a window `window` high)
-// can be higher than that. So many points lower there are five between the two; 0 where nothing is hidden.
+// The highest thing of the title's that matters is the round mark of its compass, 1.87 % of the height from the top (its menus' words
+// begin at 3.17 %), and the camera's strip (`hidden` points of a window `window` high) is higher than that. So many points lower there
+// are four between the two; 0 where nothing is hidden.
 static double whole_lower_points(double window, double hidden)
 {
-    return hidden > 0 ? fmin(fmax(hidden + 5 - window * 0.0317, 0), 16) : 0;
+    return hidden > 0 ? fmin(fmax(hidden + 4 - window * 0.0187, 0), window * 0.03) : 0;
 }
 
 // How far from the edges the FPS counter stays, in its half-points: `own` is its usual distance. At the very edge of the display the
@@ -61,16 +62,37 @@ static int whole_rows(MTLViewport v)
     return rows > 0 && v.originY < 1 && rows * 8 < v.height && atomic_load_explicit(&whole_world, memory_order_relaxed) ? rows : 0;
 }
 
+// Where a row of the interface is shown, both as shares of the picture's height, `lower` the share it goes down at the top. As far as
+// WHOLE_HEAD (the compass, the bar of a menu) everything goes down as it is. From there to WHOLE_STILL it comes closer together by
+// about 5 %, and below that it stays where the title put it: the sight is where the shots go, and nothing is lost at the bottom.
+#define WHOLE_HEAD 0.082
+#define WHOLE_STILL 0.45
+static double whole_shown(double at, double lower)
+{
+    if (at <= WHOLE_HEAD) return at + lower;
+    return at >= WHOLE_STILL ? at : WHOLE_STILL - (WHOLE_STILL - at) * (WHOLE_STILL - WHOLE_HEAD - lower) / (WHOLE_STILL - WHOLE_HEAD);
+}
+
 // Draws the interface (`draw`) over a picture at `v`; `place` sets the encoder's viewport and scissor. The rows that get free at
-// the top show what the interface has there itself, so the back of a menu still goes up to the edge. As many are lost at the
-// bottom. Every picture goes through here, the title's own and the made ones: the interface would tremble between them otherwise.
+// the top show what the interface has above its compass, so the back of a menu still goes up to the edge. Every picture goes through
+// here, the title's own and the made ones: the interface would tremble between them otherwise.
 static void whole_interface(MTLViewport v, void (^place)(MTLViewport view, MTLScissorRect cut), void (^draw)(void))
 {
     const NSUInteger rows = whole_rows(v), x = v.originX, y = v.originY, w = v.width, h = v.height;
     if (!rows) { draw(); return; }
-    place(v, (MTLScissorRect){ x, y, w, rows });
-    draw();
-    place((MTLViewport){ v.originX, v.originY + rows, v.width, v.height, 0, 1 }, (MTLScissorRect){ x, y + rows, w, h - rows });
-    draw();
+    const double lower = (double)rows / v.height;
+    const NSUInteger head = lround(whole_shown(WHOLE_HEAD, lower) * v.height), still = lround(WHOLE_STILL * v.height);
+    const double free = fmin(rows, v.height * 0.016), closer = (WHOLE_STILL - WHOLE_HEAD - lower) / (WHOLE_STILL - WHOLE_HEAD);
+    const struct { NSUInteger from, to; double origin, scale; } parts[] = {
+        { 0, rows, 0, rows / free },
+        { rows, head, rows, 1 },
+        { head, still, WHOLE_STILL * v.height * (1 - closer), closer },
+        { still, h, 0, 1 },
+    };
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+        place((MTLViewport){ v.originX, v.originY + parts[i].origin, v.width, v.height * parts[i].scale, 0, 1 },
+              (MTLScissorRect){ x, y + parts[i].from, w, parts[i].to - parts[i].from });
+        draw();
+    }
     place(v, (MTLScissorRect){ x, y, w, h });
 }
