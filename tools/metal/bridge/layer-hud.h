@@ -785,7 +785,7 @@ static void fill_fps_hud(struct fps_hud_uniform *hud, int fg_armed)
     // Padding 5 x 3 glyph pixels; rows 10 apart; the bar ends at 41.
     float box_w = (text_w + 10.0f) * sc;
     float box_h = ((lens[2] > 0 ? 41.0f : 17.0f) + 6.0f) * sc;
-    float margin = 6.0f * sc;
+    float margin = whole_hud_margin(6.0f * sc);
     hud->rect[0] = margin;
     hud->rect[1] = margin;
     hud->rect[2] = box_w;

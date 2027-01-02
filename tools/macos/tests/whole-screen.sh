@@ -12,6 +12,8 @@ for file in tools/macos/metal-bridge.sh tools/metal/bridge/mtl4-fx.h; do
     lowered=$(grep -cE '^ *whole_interface\(i?viewport, ' "$root/$file")
     [ "$places" = 2 ] && [ "$lowered" = 2 ] || { echo "$file: $places places draw the interface, $lowered of them lower it" >&2; exit 1; }
 done
+# The FPS counter keeps clear of the panel's round corner.
+grep -q 'margin = whole_hud_margin(6.0f \* sc);' "$root/tools/metal/bridge/layer-hud.h" || { echo "layer-hud.h: the counter does not ask for its margin" >&2; exit 1; }
 # The world has come with the first upscale, on both queues.
 for file in tools/macos/metal-bridge.sh tools/metal/bridge/mtl4-cmd-submit.h; do
     [ "$(grep -c 'atomic_store_explicit(&whole_world, 1' "$root/$file")" = 2 ] || { echo "$file: an upscale does not tell of the world" >&2; exit 1; }
@@ -91,6 +93,9 @@ int main(int argc, char **argv)
     CHECK(whole_lower_points(982, 0) == 0);
     CHECK(fabs(whole_lower_points(982, 32) + 982 * 0.0317 - 37) < 1e-9);
     CHECK(whole_lower_points(600, 60) == 16 && whole_lower_points(1400, 32) == 0);
+
+    // The counter at its smallest and largest: 3 and 18 points from the edges, in the whole screen never less than 8.
+    CHECK(whole_hud_margin(6) == (on ? 16 : 6) && whole_hud_margin(36) == 36);
 
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (!device) { puts("whole-screen: Metal unavailable, drawing not checked"); return 0; }

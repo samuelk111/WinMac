@@ -26,6 +26,13 @@ static double whole_lower_points(double window, double hidden)
     return hidden > 0 ? fmin(fmax(hidden + 5 - window * 0.0317, 0), 16) : 0;
 }
 
+// How far from the edges the FPS counter stays, in its half-points: `own` is its usual distance. At the very edge of the display the
+// panel's round corner would cut a small counter, and no screenshot shows that. 8 points clear a corner of up to 27.
+static float whole_hud_margin(float own)
+{
+    return whole_screen() ? fmaxf(own, 16.0f) : own;
+}
+
 static _Atomic int whole_lower; // the same in rows of the drawable; written on the main thread, read by the presenting one
 static _Atomic int whole_world; // the title has drawn its world: what it shows before that are whole pictures, and they stay where they are
 
