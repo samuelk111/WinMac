@@ -1431,8 +1431,9 @@ impl Metal {
 
     /// Shows title frame `frame`, whose shown plane is `size` (width,
     /// height) when known, in WinMac's window. `pq`: the plane is the title's
-    /// HDR10 picture (`WINMAC_HDR`), shown as it is on the HDR10 layer.
-    pub(crate) fn present(&self, frame: u64, size: Option<(u32, u32)>, texture: Handle, pq: bool, overlay: Handle) {
+    /// HDR10 picture (`WINMAC_HDR`), shown as it is on the HDR10 layer. `draws`:
+    /// the title's draws since the start, read when the title presented.
+    pub(crate) fn present(&self, frame: u64, size: Option<(u32, u32)>, texture: Handle, pq: bool, overlay: Handle, draws: u64) {
         let mut p = self.presenting.lock().unwrap_or_else(|e| e.into_inner());
         if p.window.is_none() && !self.find_layer(&mut p, size) {
             return;
@@ -1453,7 +1454,7 @@ impl Metal {
         rt::tick();
         let mut args = PresentArgs {
             frame,
-            refit: u64::from(frame % REFIT == 0) | u64::from(p.world.frame(crate::list::title_draws())) << 1,
+            refit: u64::from(frame % REFIT == 0) | u64::from(p.world.frame(draws)) << 1,
             texture,
             overlay,
             pipes_left: crate::pipeline::making(),
