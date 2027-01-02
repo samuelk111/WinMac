@@ -2971,6 +2971,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 id<MTLTexture> src_tex = o[0] ? OBJ(o[0]) : nil;
                 id<MTLTexture> dst_tex = o[1] ? OBJ(o[1]) : nil;
                 if (!src_tex || !dst_tex) { ok = 0; break; }
+                atomic_store_explicit(&whole_world, 1, memory_order_relaxed);
                 int dst_rgb9e5 = (dst_tex.pixelFormat == MTLPixelFormatR32Uint);
                 id<MTLTexture> src_view = (src_tex.pixelFormat == MTLPixelFormatR32Uint)
                     ? [src_tex newTextureViewWithPixelFormat:MTLPixelFormatRGB9E5Float]
@@ -3016,6 +3017,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 id<MTLTexture> reactive_tex = o[4] ? OBJ(o[4]) : nil;
                 id<MTLTexture> dst_tex = o[5] ? OBJ(o[5]) : nil;
                 if (!color_tex || !dst_tex) { ok = 0; break; }
+                atomic_store_explicit(&whole_world, 1, memory_order_relaxed);
                 uint32_t in_w = (uint32_t)(o[6] & 0xffffffffull);
                 uint32_t in_h = (uint32_t)(o[6] >> 32);
                 uint32_t out_w = (uint32_t)(o[7] & 0xffffffffull);

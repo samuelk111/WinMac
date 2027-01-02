@@ -6,7 +6,7 @@ hud="$root/tools/metal/bridge/layer-hud.h"
 source_dir="$root/tools/metal/frame-replay"
 binary="$root/target/frame-replay"
 rebuild=0
-for input in "$bridge" "$hud" "$0" "$source_dir/../bridge/shadow-blur.h" "$source_dir/../bridge/shadow-mask.h" "$source_dir"/*.h "$source_dir/main.m" "$source_dir"/*.metal; do
+for input in "$bridge" "$hud" "$0" "$source_dir/../bridge/shadow-blur.h" "$source_dir/../bridge/shadow-mask.h" "$source_dir/../bridge/whole-screen.h" "$source_dir"/*.h "$source_dir/main.m" "$source_dir"/*.metal; do
     if [ ! -x "$binary" ] || [ "$input" -nt "$binary" ]; then
         rebuild=1
         break
@@ -17,6 +17,7 @@ if [ "$rebuild" = 1 ]; then
     work=$(mktemp -d "$root/target/replay.XXXXXX")
     trap 'rm -f "$work/bridge-source.h" "$work/tool"; rmdir "$work"' EXIT
     {
+        printf '#include "%s"\n' "$source_dir/../bridge/whole-screen.h"
         sed -n '/^static NSString \*const PRESENT_SOURCE =/,/^    ".*";$/p' "$hud"
         sed -n '/^static MTLViewport picture_viewport(/,/^}/p
                 /^static void set_picture_viewport(/,/^}/p' "$bridge"

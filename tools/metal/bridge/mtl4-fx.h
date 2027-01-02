@@ -1751,7 +1751,8 @@ static BOOL present_mtl4_body_impl(
             if (ov) [disp_i_retain addObject:ov];
             [ienc setRenderPipelineState:over_pipe];
             [at_f setTexture:ov.gpuResourceID atIndex:0];
-            [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            whole_interface(iviewport, ^(MTLViewport view, MTLScissorRect cut) { [ienc setViewport:view]; [ienc setScissorRect:cut]; },
+                            ^{ [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; });
         }
         if (fps_overlay_enabled() && fps_hud_pipeline && fg_hud_saved) {
             fit_fps_hud(&fg_hud_last, itarget.width, itarget.height, iviewport.width, iviewport.height);
@@ -1955,7 +1956,8 @@ static BOOL present_mtl4_body_impl(
             if (ov) [real_retain addObject:ov];
             [renc setRenderPipelineState:over_pipe];
             [at_f setTexture:ov.gpuResourceID atIndex:0];
-            [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            whole_interface(viewport, ^(MTLViewport view, MTLScissorRect cut) { [renc setViewport:view]; [renc setScissorRect:cut]; },
+                            ^{ [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; });
         }
     }
     if (fps_overlay_enabled() && fps_hud_pipeline) {

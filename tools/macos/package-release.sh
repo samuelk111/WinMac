@@ -34,6 +34,7 @@ ditto -x -k "$zip" unpacked
     test ! -e bench-logs
     test ! -e .git
     tools/macos/tests/picture-viewport.sh
+    tools/macos/tests/whole-screen.sh
     tools/macos/tests/ambient-defaults.sh
     sh tools/macos/tests/saves-folder.sh
     tools/macos/tests/game-app.sh

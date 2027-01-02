@@ -840,6 +840,8 @@ static CGFloat window_scale(void)
     return scale >= 1 ? scale : layer.contentsScale;
 }
 
+#include "whole-screen.h"
+
 static _Atomic CGSize hud_window_points; // written on the main thread, read by the presenting one
 static _Atomic u64 picture_size; // the game's picture as last presented, width << 32 | height
 #if defined(__aarch64__)
@@ -881,6 +883,7 @@ static CGSize fit_layer_main(void)
     }
     if (pixels.width >= 1 && pixels.height >= 1 && !CGSizeEqualToSize(pixels, layer.drawableSize))
         layer.drawableSize = pixels;
+    whole_look((__bridge NSView *)metal_view, points, pixels);
     return layer.drawableSize;
 }
 
@@ -2169,6 +2172,7 @@ static MTLViewport picture_viewport(NSUInteger width, NSUInteger height, BOOL fi
 {
     if (!pw || !ph) { pw = 16; ph = 9; }
     double w = width, h = height;
+    if (fit && whole_covers(width, height, pw, ph)) return (MTLViewport){ 0, 0, w, h, 0, 1 };
     if (fit && (double)width * ph > (double)height * pw) w = fmax(1, floor(h * pw / ph));
     if (fit && (double)width * ph < (double)height * pw) h = fmax(1, floor(w * ph / pw));
     return (MTLViewport){ floor((width - w) / 2), floor((height - h) / 2), w, h, 0, 1 };
@@ -2682,7 +2686,8 @@ static NTSTATUS present(void *p)
                                 if (a->overlay && overlay_pipeline) {
                                     [ienc setRenderPipelineState:overlay_pipeline];
                                     [ienc setFragmentTexture:OBJ(a->overlay) atIndex:0];
-                                    [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                                    whole_interface(iviewport, ^(MTLViewport view, MTLScissorRect cut) { [ienc setViewport:view]; [ienc setScissorRect:cut]; },
+                                                    ^{ [ienc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; });
                                 }
                                 // The frame-rate overlay as the last real frame had it (its samples are the real frames').
                                 if (fps_overlay_enabled() && fps_hud_pipeline && fg_hud_saved) {
@@ -2831,7 +2836,8 @@ static NTSTATUS present(void *p)
             if (a->overlay && overlay_pipeline) {
                 [encoder setRenderPipelineState:overlay_pipeline];
                 [encoder setFragmentTexture:OBJ(a->overlay) atIndex:0];
-                [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                whole_interface(viewport, ^(MTLViewport view, MTLScissorRect cut) { [encoder setViewport:view]; [encoder setScissorRect:cut]; },
+                                ^{ [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; });
             }
         }
         if (fps_overlay_enabled() && fps_hud_pipeline) {
@@ -6648,6 +6654,7 @@ static NTSTATUS submit(void *p)
                 id<MTLTexture> src_tex = OBJ(o[0]);
                 id<MTLTexture> dst_tex = OBJ(o[1]);
                 if (!src_tex || !dst_tex) { ok = 0; break; }
+                atomic_store_explicit(&whole_world, 1, memory_order_relaxed);
                 int dst_rgb9e5 = (dst_tex.pixelFormat == MTLPixelFormatR32Uint);
                 id<MTLTexture> src_view = (src_tex.pixelFormat == MTLPixelFormatR32Uint)
                     ? [src_tex newTextureViewWithPixelFormat:MTLPixelFormatRGB9E5Float]
@@ -6688,6 +6695,7 @@ static NTSTATUS submit(void *p)
                 id<MTLTexture> dst_tex = o[5] ? OBJ(o[5]) : nil;
                 if (!color_tex || !dst_tex) { ok = 0; break; }
                 atomic_store(&discord_scene_ns, now_ns());
+                atomic_store_explicit(&whole_world, 1, memory_order_relaxed);
                 uint32_t in_w = (uint32_t)(o[6] & 0xffffffffull);
                 uint32_t in_h = (uint32_t)(o[6] >> 32);
                 uint32_t out_w = (uint32_t)(o[7] & 0xffffffffull);

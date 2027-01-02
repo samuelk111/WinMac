@@ -271,13 +271,25 @@ fn stand_in(title: HWND, ex_style: u32, style: u32, x: i32, y: i32, width: i32, 
     if title.is_null() {
         return;
     }
-    let (x, y, width, height) = if secondary_asked() {
+    let (mut style, mut ex_style) = (style, ex_style);
+    let secondary = if secondary_asked() {
         let Some(area) = secondary_work_area() else {
             tracing::error!(
                 "secondary display unavailable or ambiguous; refusing to show title window"
             );
             return;
         };
+        Some(area)
+    } else {
+        None
+    };
+    let whole = if whole_screen() { secondary.or_else(|| area_at(0, 0)) } else { None };
+    let (x, y, width, height) = if let Some(screen) = whole {
+        (style, ex_style) = borderless(style, ex_style);
+        let size = (screen.right - screen.left, screen.bottom - screen.top);
+        tracing::info!(?size, left = screen.left, top = screen.top, "title window covers the whole screen");
+        (screen.left, screen.top, size.0, size.1)
+    } else if let Some(area) = secondary {
         let (w, h) = fit_with_limit(&area, width, height, window_limit());
         if w <= 0 || h <= 0 || w > area.right - area.left || h > area.bottom - area.top {
             tracing::error!("title window has no usable size for secondary display");
@@ -316,6 +328,28 @@ fn stand_in(title: HWND, ex_style: u32, style: u32, x: i32, y: i32, width: i32, 
     unsafe { wm::SetPropW(title, STAND_IN, window) };
 }
 
+/// Whether the title's window covers all of its display, without a frame
+/// (`WINMAC_WHOLE_SCREEN=1`). The full screen of the green button ends below
+/// the camera of a MacBook; a window without a frame, as large as the
+/// display, also gets the strip beside the camera.
+fn whole_screen() -> bool {
+    std::env::var("WINMAC_WHOLE_SCREEN").is_ok_and(|v| v == "1")
+}
+
+/// The styles of a window without a title bar or edges, which would take
+/// room from the picture.
+fn borderless(style: u32, ex_style: u32) -> (u32, u32) {
+    let frame = wm::WS_OVERLAPPEDWINDOW | wm::WS_DLGFRAME | wm::WS_MAXIMIZE | wm::WS_MINIMIZE;
+    let edges = wm::WS_EX_DLGMODALFRAME | wm::WS_EX_CLIENTEDGE | wm::WS_EX_STATICEDGE | wm::WS_EX_WINDOWEDGE;
+    (style & !frame | wm::WS_POPUP, ex_style & !edges)
+}
+
+/// The part of a display a window may take: all of it for
+/// `WINMAC_WHOLE_SCREEN`, else what the menu bar and the Dock leave.
+fn usable(info: &windows_sys::Win32::Graphics::Gdi::MONITORINFO, whole: bool) -> RECT {
+    if whole { info.rcMonitor } else { info.rcWork }
+}
+
 /// Whether `WINMAC_WINDOW_SECONDARY` asks for a display: `1` (the only
 /// non-primary one) or `x,y` (the one holding that desktop point).
 pub fn secondary_asked() -> bool {
@@ -329,9 +363,10 @@ fn secondary_point(v: &str) -> Option<(i32, i32)> {
     Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
 }
 
-/// The work area of the display `WINMAC_WINDOW_SECONDARY=x,y` names, or
-/// none if no display holds that point.
-fn work_area_at(x: i32, y: i32) -> Option<RECT> {
+/// The [`usable`] area of the display that holds the desktop point `x,y`
+/// (`WINMAC_WINDOW_SECONDARY=x,y`; the primary one has 0,0), or none if no
+/// display does.
+fn area_at(x: i32, y: i32) -> Option<RECT> {
     use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromPoint,
@@ -346,7 +381,7 @@ fn work_area_at(x: i32, y: i32) -> Option<RECT> {
             cbSize: size_of::<MONITORINFO>() as u32,
             ..Default::default()
         };
-        (GetMonitorInfoW(monitor, &mut info) != 0).then_some(info.rcWork)
+        (GetMonitorInfoW(monitor, &mut info) != 0).then(|| usable(&info, whole_screen()))
     }
 }
 
@@ -359,7 +394,7 @@ fn secondary_work_area() -> Option<RECT> {
         .as_deref()
         .and_then(secondary_point)
     {
-        return work_area_at(x, y);
+        return area_at(x, y);
     }
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
@@ -380,7 +415,7 @@ fn secondary_work_area() -> Option<RECT> {
             unsafe { &mut *(data as *mut Vec<Option<RECT>>) }.push(None);
         } else if info.dwFlags & wm::MONITORINFOF_PRIMARY == 0 {
             // SAFETY: data points to the callback's live collection.
-            unsafe { &mut *(data as *mut Vec<Option<RECT>>) }.push(Some(info.rcWork));
+            unsafe { &mut *(data as *mut Vec<Option<RECT>>) }.push(Some(usable(&info, whole_screen())));
         }
         1
     }
@@ -766,6 +801,36 @@ mod tests {
         let r: Routine = recording_routine;
         constrain_then_suspend(&[(1, r, 10), (2, r, 11)], &[(3, r, 20), (4, r, 21)]);
         assert_eq!(*CALLS.lock().unwrap(), [(10, 1), (11, 1), (20, 1), (21, 1)]);
+    }
+
+    #[test]
+    fn a_window_for_the_whole_screen_has_no_frame() {
+        let (style, ex_style) = borderless(
+            wm::WS_OVERLAPPEDWINDOW | wm::WS_VISIBLE | wm::WS_MAXIMIZE | wm::WS_CLIPCHILDREN,
+            wm::WS_EX_APPWINDOW | wm::WS_EX_OVERLAPPEDWINDOW,
+        );
+        assert_eq!(style, wm::WS_POPUP | wm::WS_VISIBLE | wm::WS_CLIPCHILDREN);
+        assert_eq!(ex_style, wm::WS_EX_APPWINDOW);
+        let mut rect = RECT { left: 0, top: 0, right: 1512, bottom: 982 };
+        // SAFETY: a live rectangle; nothing may be added around it.
+        unsafe { wm::AdjustWindowRectEx(&mut rect, style, 0, ex_style) };
+        assert_eq!((rect.left, rect.top, rect.right, rect.bottom), (0, 0, 1512, 982));
+    }
+
+    #[test]
+    fn the_whole_screen_has_the_strip_beside_the_camera() {
+        // A 14-inch MacBook Pro in points: 33 of the menu bar, the Dock hidden.
+        let info = windows_sys::Win32::Graphics::Gdi::MONITORINFO {
+            rcMonitor: RECT { left: 0, top: 0, right: 1512, bottom: 982 },
+            rcWork: RECT { left: 0, top: 33, right: 1512, bottom: 982 },
+            ..Default::default()
+        };
+        let whole = usable(&info, true);
+        assert_eq!((whole.top, whole.bottom), (0, 982));
+        assert_eq!(usable(&info, false).top, 33);
+        // The display at 0,0 is there, and no window covers more than it.
+        let screen = area_at(0, 0).expect("a primary display");
+        assert!(screen.right > screen.left && screen.bottom > screen.top);
     }
 
     #[test]

@@ -6,7 +6,7 @@ tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-viewport.XXXXXX")"
 trap 'rm -f "$tmp/check.m" "$tmp/check"; rmdir "$tmp"' EXIT
 
 {
-    printf '%s\n' '#import <Metal/Metal.h>' '#include <assert.h>' '#include <math.h>'
+    printf '%s\n' '#import <Metal/Metal.h>' '#import <AppKit/AppKit.h>' '#include <assert.h>' '#include <math.h>' '#include "whole-screen.h"'
     # The Objective-C source is embedded in the bridge's build script.
     sed -n '/^static BOOL picture_fit_enabled(/,/^}/p; /^static MTLViewport picture_viewport(/,/^}/p' "$root/tools/macos/metal-bridge.sh"
     cat <<'OBJC'
@@ -77,6 +77,6 @@ int main(void)
 OBJC
 } > "$tmp/check.m"
 
-/usr/bin/clang -Wall -Wextra -Werror "$tmp/check.m" -o "$tmp/check"
+/usr/bin/clang -fobjc-arc -Wall -Wextra -Werror -Wno-unused-function -iquote "$root/tools/metal/bridge" -framework AppKit "$tmp/check.m" -o "$tmp/check"
 "$tmp/check"
 echo "Metal picture viewport tests passed"
